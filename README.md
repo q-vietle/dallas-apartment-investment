@@ -4,7 +4,7 @@ A hypothetical 200-unit apartment building in Dallas is offered at $38.0 million
 
 [Two-page memo (PDF)](reports/memo.pdf) · [Calculator](https://q-vietle.github.io/projects/dallas-underwriting/) · [Methods](docs/methods.md)
 
-The building, its price and the loan are assumptions. The market data are real. This is a case study and not investment advice.
+The building, its price and the loan are assumptions. The market data are real.
 
 ## Recommendation
 
@@ -50,7 +50,7 @@ In Dallas the forecast missed the boom, and since mid-2022 it has been 2.2 point
 
 The building earns $2.17 million a year after expenses, or 5.7% of the asking price. A buyer paying cash would earn 5.0% a year. With 60% of the price borrowed at 6.75%, the base-case return falls to 2.7%, because the loan costs more than the building earns.
 
-The current rent matters most. If it is 5% lower than stated the return is −2.7%, and if it is 5% higher the return is 7.4%. The assumed $1,600 is 8% above the Dallas average, so the first document to request is the rent roll.
+The return is most sensitive to the current rent. It is −2.7% if the rent is 5% lower than stated and 7.4% if it is 5% higher. The assumed $1,600 is 8% above the Dallas average, so the first document to request is the rent roll.
 
 The simulation also needs settings that no data can supply here. The table shows how the chance of a 10% return moves when one of them changes.
 
@@ -64,7 +64,7 @@ The simulation also needs settings that no data can supply here. The table shows
 | Resale yield varies twice as much | 32% | 74% |
 | Expense growth varies twice as much | 29% | 75% |
 
-Long-run rent growth matters most. It is an average of ten years, and the two values shown are one standard error away. The advice to decline at $38.0 million holds in every row. The offer of $28.4 million is less secure, and a buyer who doubts the 2.5% should go lower.
+Of these settings, long-run rent growth has the largest effect. It is an average of ten years, and the two values shown are one standard error away. The advice to decline at $38.0 million holds in every row. The offer of $28.4 million is less secure, and a buyer who doubts the 2.5% should go lower.
 
 ## Assumptions and limits
 
