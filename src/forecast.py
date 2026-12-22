@@ -1,4 +1,4 @@
-"""Part B - rent growth forecasting with rolling-origin (expanding window) backtests.
+"""Rent growth forecasting with rolling-origin (expanding window) backtests.
 
 Models
   hist_mean  market's historical mean h-month growth (empirical quantile intervals)
@@ -12,15 +12,17 @@ At each origin T, models only see rows whose target was already published
 (known_at_h <= T) and features lagged by publication delays (see panel.py).
 Two interval types are scored: each model's native 80% interval, and a
 real-time conformal 80% interval = point + empirical 10/90% quantiles of that
-model's own past out-of-sample errors that were realised by T.
+model's own past out-of-sample errors that were realized by T.
 """
 from __future__ import annotations
 
+import inspect
 import warnings
 
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
+from statsmodels.tsa.statespace.mlemodel import MLEResults
 from statsmodels.tsa.statespace.sarimax import SARIMAX
 from xgboost import XGBRegressor
 
@@ -29,6 +31,7 @@ from .panel import FEATURES
 
 warnings.filterwarnings("ignore")
 LO, HI = 0.10, 0.90
+SEED = "rng" if "rng" in inspect.signature(MLEResults.simulate).parameters else "random_state"  # renamed in statsmodels 0.15
 Z80 = 1.2815515655446004
 ARIMA_GRID = [((1, 1, 0), (0, 0, 0, 0)), ((2, 1, 0), (0, 0, 0, 0)), ((2, 1, 1), (0, 0, 0, 0)),
               ((1, 1, 0), (1, 0, 0, 12)), ((2, 1, 0), (1, 0, 0, 12)), ((2, 1, 1), (1, 0, 0, 12))]
@@ -52,7 +55,7 @@ class ArimaModel:
         return SARIMAX(y, order=order[0], seasonal_order=order[1], trend="c",
                        enforce_stationarity=False, enforce_invertibility=False).fit(disp=False)
 
-    def predict(self, logz: pd.Series, origin: pd.Timestamp, key: str, hs):
+    def predict(self, logz: pd.Series, origin: pd.Timestamp, key: str, hs, seed: int = 0):
         """logz: log ZORI history through the anchor month (known at origin)."""
         y = logz.dropna().values
         ck = (key, origin.year)
@@ -71,7 +74,7 @@ class ArimaModel:
         fc = res.get_forecast(H)
         mean = np.asarray(fc.predicted_mean)
         # variance of the cumulative sum: use simulated paths for an honest h-step sum
-        sims = res.simulate(H, repetitions=1000, anchor="end").reshape(H, -1)
+        sims = res.simulate(H, repetitions=1000, anchor="end", **{SEED: np.random.default_rng(seed)}).reshape(H, -1)
         out = {}
         for h in hs:
             cum = 100 * sims[:h].sum(axis=0)
@@ -125,10 +128,14 @@ def _xgb(train, test, h, seed=0):
 
 
 # --------------------------------------------------------------------------- backtest
-def backtest(feat: pd.DataFrame, monthly: pd.DataFrame, eval_keys=FOCUS):
+def backtest(feat: pd.DataFrame, monthly: pd.DataFrame, eval_keys=FOCUS, years: tuple[int, ...] | None = None):
+    """Refit every model at each origin. `years` limits the run to some origin years, so that
+    a long backtest can be done in parts; the parts together equal one full run."""
     logz = {k: np.log(g.set_index("date").zori_mf) for k, g in monthly.groupby("key")}
     last_origin = feat.origin.max()
     origins = sorted(o for o in feat.origin.unique() if o >= pd.Timestamp(BACKTEST_START))
+    if years is not None:
+        origins = [o for o in origins if pd.Timestamp(o).year in years]
     arima = ArimaModel()
     rows = []
     for i, T in enumerate(origins):
@@ -160,21 +167,21 @@ def backtest(feat: pd.DataFrame, monthly: pd.DataFrame, eval_keys=FOCUS):
             print(f"  origin {T:%Y-%m}  ({i + 1}/{len(origins)})")
     bt = pd.DataFrame(rows)
     bt["error"] = bt.actual - bt.pred
-    return add_conformal(bt), arima.order_cache
+    return bt, arima.order_cache
 
 
 def add_conformal(bt: pd.DataFrame, min_origins: int = 12, window: int = 60) -> pd.DataFrame:
-    """Real-time conformal interval: quantiles of errors realised by the origin."""
+    """Real-time conformal interval: quantiles of errors realized by the origin."""
     bt = bt.sort_values(["model", "horizon", "origin", "key"]).copy()
     lo, hi = np.full(len(bt), np.nan), np.full(len(bt), np.nan)
     for (m, h), g in bt.groupby(["model", "horizon"]):
         origins = np.sort(g.origin.unique())
         for T in origins:
-            realised = g[(g.origin + pd.DateOffset(months=h) <= T)]
-            ro = np.sort(realised.origin.unique())[-window:]
+            realized = g[(g.origin + pd.DateOffset(months=h) <= T)]
+            ro = np.sort(realized.origin.unique())[-window:]
             if len(ro) < min_origins:
                 continue
-            e = realised[realised.origin.isin(ro)].error.dropna()
+            e = realized[realized.origin.isin(ro)].error.dropna()
             idx = g.index[g.origin == T]
             pos = bt.index.get_indexer(idx)
             lo[pos] = bt.loc[idx, "pred"].values + np.quantile(e, LO)
@@ -188,8 +195,9 @@ def _interval_score(y, lo, hi, alpha=0.2):
 
 
 def _dm_pvalue(d: np.ndarray, h: int) -> float:
-    """Diebold-Mariano test (two-sided) with Newey-West variance, h-1 lags."""
-    from scipy.stats import norm
+    """Two-sided Diebold-Mariano test with Newey-West variance (h-1 lags) and the
+    small-sample correction of Harvey, Leybourne and Newbold (1997)."""
+    from scipy.stats import t as student
     d = d[~np.isnan(d)]
     n = len(d)
     if n < 10:
@@ -198,8 +206,8 @@ def _dm_pvalue(d: np.ndarray, h: int) -> float:
     v = dc @ dc / n
     for L in range(1, h):
         v += 2 * (1 - L / h) * (dc[L:] @ dc[:-L]) / n
-    stat = d.mean() / np.sqrt(v / n)
-    return float(2 * (1 - norm.cdf(abs(stat))))
+    stat = d.mean() / np.sqrt(v / n) * np.sqrt((n + 1 - 2 * h + h * (h - 1) / n) / n)
+    return float(2 * student.sf(abs(stat), n - 1))
 
 
 def metrics(bt: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -212,10 +220,12 @@ def metrics(bt: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
         # DM on the cross-market average squared-error differential per origin
         gi = g.set_index(["origin", "key", "horizon"])
         dl = (gi.error ** 2 - base.reindex(gi.index) ** 2).groupby(level="origin").mean().values
+        flat = (gi.error ** 2 - gi.actual ** 2).groupby(level="origin").mean().values  # against "rents do not change"
         rows.append(dict(
             model=m, horizon=h, n=len(g), rmse=np.sqrt((e ** 2).mean()), mae=e.abs().mean(), bias=-e.mean(),
             skill_vs_hist=1 - (e ** 2).mean() / (base.loc[base.index.get_level_values("horizon") == h] ** 2).mean(),
             dm_p_vs_hist=_dm_pvalue(dl, h) if m != "hist_mean" else np.nan,
+            rmse_no_change=np.sqrt((gi.actual ** 2).mean()), dm_p_vs_no_change=_dm_pvalue(flat, h),
             direction_hit=np.mean(np.sign(g.pred) == np.sign(g.actual)),
             cov_native=((cn.actual >= cn.lo_native) & (cn.actual <= cn.hi_native)).mean() if len(cn) else np.nan,
             width_native=(cn.hi_native - cn.lo_native).mean() if len(cn) else np.nan,
@@ -274,6 +284,10 @@ def build():
     monthly = pd.read_parquet(PROCESSED / "monthly.parquet")
     print("Backtesting ...")
     bt, orders = backtest(feat, monthly)
+    return save(add_conformal(bt), orders, feat, monthly)
+
+
+def save(bt, orders, feat, monthly):
     m, mm = metrics(bt)
     fc, imp = latest_forecast(feat, monthly, bt)
     orders_df = pd.DataFrame([dict(key=k, year=y, order=str(o[0]), seasonal=str(o[1]))

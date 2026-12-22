@@ -1,5 +1,5 @@
 """Build (1) a reference-month panel for market research and (2) a real-time
-feature matrix indexed by forecast origin, honouring publication lags.
+feature matrix indexed by forecast origin, respecting publication lags.
 
 Real-time convention
 --------------------
@@ -74,8 +74,8 @@ def reference_panel() -> pd.DataFrame:
 
     us = z[z.key == "US"][["date", "zori_mf"]].rename(columns={"zori_mf": "us_zori_mf"})
     cpi = bls[bls.key == "US"][["date", "cpi", "cpi_rent"]]
-    # full grid key x month through the current month (the latest forecast origin)
-    months = pd.date_range("2011-01-01", pd.Timestamp.today().to_period("M").to_timestamp(), freq="MS")
+    # up to the latest month with market rates, which is the latest possible forecast origin
+    months = pd.date_range("2011-01-01", rates.date.max(), freq="MS")
     grid = pd.MultiIndex.from_product([metros.key, months], names=["key", "date"]).to_frame(index=False)
     mk = grid.merge(z[z.key != "US"], on=["key", "date"], how="left")
     mk = mk.merge(per, on=["key", "date"], how="left")
@@ -84,7 +84,7 @@ def reference_panel() -> pd.DataFrame:
     mk = mk.merge(rates, on="date", how="left").merge(us_c, on="date", how="left")
     mk = mk[mk.date >= "2011-01-01"].sort_values(["key", "date"]).reset_index(drop=True)
 
-    # monthly stock: ACS value centred on July of each year, linearly interpolated
+    # monthly stock: ACS value centered on July of each year, linearly interpolated
     st = stock.assign(date=pd.to_datetime(stock.year.astype(str) + "-07-01"))
     st = st[["key", "date", "stock_5p", "housing_units", "renter_occ", "population",
              "median_hh_income", "rental_vacancy"]]
@@ -119,7 +119,7 @@ def _shift(df: pd.DataFrame, col: str, lag: int) -> pd.Series:
     return df.groupby("key")[col].shift(lag)
 
 
-def realtime_features(mk: pd.DataFrame) -> pd.DataFrame:
+def realtime_features(mk: pd.DataFrame, save: bool = True) -> pd.DataFrame:
     """One row per (market, origin T). Every feature lagged by its publication lag."""
     stock = pd.read_parquet(PROCESSED / "annual_stock.parquet")
     d = mk[["key", "date", "zori_mf", "us_zori_mf", "emp", "ahe", "unemp", "permits_5p",
@@ -177,7 +177,8 @@ def realtime_features(mk: pd.DataFrame) -> pd.DataFrame:
     f["log_zori_anchor"] = lza
     f = f.drop(columns=[c for c in f.columns if c.startswith("_")])
     f = f.dropna(subset=["rent_g12", "emp_g12", "pipeline_24_35_pct"])
-    f.to_parquet(PROCESSED / "features.parquet", index=False)
+    if save:
+        f.to_parquet(PROCESSED / "features.parquet", index=False)
     return f
 
 

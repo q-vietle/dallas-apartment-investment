@@ -1,4 +1,4 @@
-"""Part A - market research tables.
+"""Market research tables.
 
 Outputs (data/processed/*.parquet):
   market_summary     latest snapshot per market (rent, supply, demand, affordability)
@@ -22,16 +22,26 @@ from .config import INTERIM, PROCESSED
 KMAX = 60  # months
 
 
-def _fe_ols(df: pd.DataFrame, y: str, xs: list[str], maxlags: int = 12):
-    """Within (market fixed-effects) OLS with Driscoll-Kraay standard errors."""
+def _fe_ols(df: pd.DataFrame, y: str, xs: list[str], maxlags: int = 12, month_effects: bool = False):
+    """OLS with market effects, and optionally month effects.
+
+    Month effects remove whatever moves all markets at once, such as the national boom of 2021.
+    Returns the fit with Driscoll-Kraay standard errors, the standard errors clustered by
+    market, and the number of rows.
+    """
     d = df[["key", "date", y] + xs].dropna().copy()
-    for c in [y] + xs:
-        d[c] = d[c] - d.groupby("key")[c].transform("mean")
+    for _ in range(50 if month_effects else 1):  # alternate until both means are zero (unbalanced panel)
+        for c in [y] + xs:
+            d[c] = d[c] - d.groupby("key")[c].transform("mean")
+            if month_effects:
+                d[c] = d[c] - d.groupby("date")[c].transform("mean")
     d = d.sort_values(["date", "key"])
     t = d.date.rank(method="dense").astype(int).values
     X = d[xs].values
-    res = sm.OLS(d[y].values, X).fit(cov_type="hac-groupsum", cov_kwds={"time": t, "maxlags": maxlags})
-    return res, len(d)
+    model = sm.OLS(d[y].values, X)
+    res = model.fit(cov_type="hac-groupsum", cov_kwds={"time": t, "maxlags": maxlags})
+    by_market = model.fit(cov_type="cluster", cov_kwds={"groups": pd.factorize(d.key)[0]})
+    return res, by_market.bse, len(d)
 
 
 # --------------------------------------------------------------------------- snapshot
@@ -88,19 +98,25 @@ def lag_profile(mk: pd.DataFrame) -> pd.DataFrame:
     """Effect of today's MF permit intensity on rent growth k months later.
 
     For each lead k: rent_yoy(t+k) = a_i + b_k * permits_pct(t) + c_k * emp_yoy(t+k) + e,
-    pooled over 24 metros with market FE and Driscoll-Kraay SEs. Also reports the
-    within-market correlation, pooled and for each focus market.
+    pooled over 24 metros with market effects, then again with month effects (columns
+    *_month_fe), which compares metros with each other in the same month. se_* are
+    Driscoll-Kraay standard errors and se_market_* are clustered by market.
+    Also reports the within-market correlation, pooled and for each focus market.
     """
     d = mk[["key", "date", "focus", "rent_yoy", "mf_permits_pct_stock", "emp_yoy"]].copy()
     rows = []
     for k in range(0, 49, 3):
         d["rent_lead"] = d.groupby("key").rent_yoy.shift(-k)
         d["emp_lead"] = d.groupby("key").emp_yoy.shift(-k)
-        res, n = _fe_ols(d, "rent_lead", ["mf_permits_pct_stock", "emp_lead"], maxlags=12 + k // 2)
+        xs = ["mf_permits_pct_stock", "emp_lead"]
+        res, by_market, n = _fe_ols(d, "rent_lead", xs, maxlags=12 + k // 2)
+        res2, by_market2, _ = _fe_ols(d, "rent_lead", xs, maxlags=12 + k // 2, month_effects=True)
         dm = d.dropna(subset=["rent_lead", "mf_permits_pct_stock"]).copy()
         for c in ["rent_lead", "mf_permits_pct_stock"]:
             dm[c] -= dm.groupby("key")[c].transform("mean")
-        row = dict(lead=k, beta_permits=res.params[0], se_permits=res.bse[0],
+        row = dict(lead=k, beta_permits=res.params[0], se_permits=res.bse[0], se_market_permits=by_market[0],
+                   beta_permits_month_fe=res2.params[0], se_permits_month_fe=res2.bse[0],
+                   se_market_permits_month_fe=by_market2[0],
                    beta_emp=res.params[1], se_emp=res.bse[1], n=n,
                    corr_pooled=dm[["rent_lead", "mf_permits_pct_stock"]].corr().iloc[0, 1])
         for key, g in d[d.focus].groupby("key"):
@@ -183,7 +199,7 @@ def driver_regression() -> pd.DataFrame:
         sd = f[xs].std()
         z = f.copy()
         z[xs] = (z[xs] - z[xs].mean()) / sd
-        res, n = _fe_ols(z, f"y{h}", xs, maxlags=h + 6)
+        res, _, n = _fe_ols(z, f"y{h}", xs, maxlags=h + 6)
         for i, x in enumerate(xs):
             rows.append(dict(horizon=h, variable=x, coef_per_sd=res.params[i], se=res.bse[i],
                              t=res.tvalues[i], p=res.pvalues[i], sd=sd[x], n=n, r2_within=res.rsquared))

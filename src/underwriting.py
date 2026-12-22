@@ -1,6 +1,6 @@
-"""Part C - underwriting a 200-unit Dallas apartment complex.
+"""Underwriting a hypothetical 200-unit Dallas apartment building.
 
-Vectorised engine: every input path can be an (n_sims x years) array, so the same
+Vectorized engine: every input path can be an (n_sims x years) array, so the same
 code runs the deterministic scenarios, the Monte Carlo and the dashboard simulator.
 
 Conventions (illustrative, stated so they can be challenged)
@@ -8,7 +8,7 @@ Conventions (illustrative, stated so they can be challenged)
   * Opex is set in year 1 as opex_ratio x EGI(year 1, base occupancy) and then grows at
     the expense growth rate in dollars - it does not fall when occupancy or rent falls.
   * Replacement reserve (capex) is deducted below NOI.
-  * Fixed-rate, fully amortising loan, monthly payments; loan = LTV x price.
+  * Fixed-rate, fully amortizing loan, monthly payments; loan = LTV x price.
   * Sale at end of year H on forward (year H+1) NOI / exit cap, less selling costs.
   * Break-even occupancy = (opex + debt service) / gross potential rent, year 1.
 """
@@ -19,7 +19,7 @@ from dataclasses import asdict, dataclass, replace
 import numpy as np
 import pandas as pd
 
-from .config import FOCUS, PROCESSED, UW
+from .config import MC, PROCESSED, UW
 
 UNLEV_DISCOUNT = 0.075  # illustrative unlevered discount rate for the property DCF
 
@@ -43,6 +43,7 @@ class Deal:
     exit_cap_spread: float = UW["exit_cap_spread"]
     hurdle: float = UW["hurdle"]
     min_dscr: float = UW["min_dscr"]
+    min_chance: float = UW["min_chance"]
     size_loan_to_dscr: bool = False        # if True, loan = min(LTV loan, DSCR-constrained loan)
     walk_away: bool = True                 # non-recourse: equity proceeds at sale floored at 0
     opex_y1: float | None = None           # optional fixed year-1 opex in $ (overrides opex_ratio)
@@ -71,7 +72,7 @@ def loan_balance(principal, rate, years, months_paid):
 
 
 def irr(cfs: np.ndarray, lo=-0.99, hi=1.5, iters=80) -> np.ndarray:
-    """Vectorised IRR by bisection. cfs: (n, T+1). Returns nan if no sign change."""
+    """Vectorized IRR by bisection. cfs: (n, T+1). Returns nan if no sign change."""
     cfs = np.atleast_2d(cfs)
     t = np.arange(cfs.shape[1])
 
@@ -225,7 +226,8 @@ def forecast_inputs(market="DAL", model="ensemble", fc=None, bt=None) -> dict:
 
 
 def simulate(deal: Deal, n=10_000, seed=7, market="DAL", model="ensemble",
-             occ_beta=0.35, occ_sd=0.010, cap_sd=0.005, cap_rent_corr=-0.3, exp_sd=0.01,
+             occ_beta=MC["occ_beta"], occ_sd=MC["occ_sd"], cap_sd=MC["cap_sd"], cap_rent_corr=MC["cap_rent_corr"],
+             exp_sd=MC["exp_sd"],
              g1_shift=0.0, proc=None, fin=None) -> dict:
     """Monte Carlo: year-1 growth = forecast + bootstrapped real-time forecast errors;
     later years follow the AR(1); occupancy and exit cap co-move with rent shocks."""
@@ -325,7 +327,7 @@ def max_price(deal: Deal, target_fn, lo=15e6, hi=60e6, tol=1e4) -> float:
     return lo
 
 
-def price_solutions(deal: Deal, proc, fin, n_mc=4000) -> pd.DataFrame:
+def price_solutions(deal: Deal, proc, fin, n_mc=10_000) -> pd.DataFrame:
     g = base_paths(deal, proc, fin)
     H = deal.hold_years
     # exit cap held at the *original* going-in cap + spread: a lower price must not
@@ -337,7 +339,7 @@ def price_solutions(deal: Deal, proc, fin, n_mc=4000) -> pd.DataFrame:
 
     def mc_q(d, q, hurdle):
         r = simulate(replace(d, exit_cap=exit_cap), n=n_mc, proc=proc, fin=fin)
-        return np.nanquantile(r["irr_levered"], q) - hurdle
+        return np.quantile(np.nan_to_num(r["irr_levered"], nan=-1.0), q) - hurdle
 
     rows = []
     for hurdle in (0.08, 0.10, 0.12):
@@ -348,12 +350,62 @@ def price_solutions(deal: Deal, proc, fin, n_mc=4000) -> pd.DataFrame:
                          max_price=max_price(replace(d, size_loan_to_dscr=True), lambda x: base_irr(x, hurdle))))
         rows.append(dict(hurdle=hurdle, rule="Monte Carlo median IRR = hurdle",
                          max_price=max_price(d, lambda x: mc_q(x, 0.5, hurdle), tol=5e4)))
-        rows.append(dict(hurdle=hurdle, rule="Monte Carlo: 75% chance of beating hurdle",
-                         max_price=max_price(d, lambda x: mc_q(x, 0.25, hurdle), tol=5e4)))
+        rows.append(dict(hurdle=hurdle, rule=f"Monte Carlo: {deal.min_chance:.0%} chance of beating hurdle",
+                         max_price=max_price(d, lambda x: mc_q(x, 1 - deal.min_chance, hurdle), tol=5e4)))
     out = pd.DataFrame(rows)
     out["price_per_unit"] = out.max_price / deal.units
     out["implied_cap"] = deal.going_in_noi() / out.max_price
     return out
+
+
+def chances(deal: Deal, proc, fin, price: float, n=10_000, **settings) -> dict:
+    """Chance of reaching the hurdle and of losing money at one price, with the resale yield held fixed."""
+    exit_cap = deal.going_in_cap() + deal.exit_cap_spread
+    irr_ = np.nan_to_num(simulate(replace(deal, price=price, exit_cap=exit_cap), n=n, proc=proc, fin=fin,
+                                  **settings)["irr_levered"], nan=-1.0)
+    return dict(price=price, chance_of_hurdle=np.mean(irr_ >= deal.hurdle), chance_of_loss=np.mean(irr_ < 0),
+                median_irr=np.median(irr_))
+
+
+def price_chances(deal: Deal, proc, fin, offer: float) -> pd.DataFrame:
+    """The same simulated futures at a range of prices, and at the asking price and the offer."""
+    prices = sorted({*np.arange(26e6, 40.1e6, 0.5e6), deal.price, offer})
+    return pd.DataFrame([chances(deal, proc, fin, p) for p in prices])
+
+
+def recent_bias(market="DAL", model="ensemble", since="2022-07", bt=None) -> float:
+    """Average forecast minus outcome (points) for one market since `since`."""
+    bt = pd.read_parquet(PROCESSED / "backtest.parquet") if bt is None else bt
+    e = bt[(bt.model == model) & (bt.horizon == 12) & (bt.key == market) & (bt.origin >= since)].error
+    return float(-e.mean())
+
+
+def simulation_checks(deal: Deal, proc, fin, offer: float, bias: float) -> pd.DataFrame:
+    """How the chances change when an assumption of the simulation changes.
+
+    The long-run growth rate is an average of ten years, so it is moved by one standard error.
+    """
+    n_years = 10
+    se = proc["sigma"] / np.sqrt(n_years)
+    centered = {**fin, "errors": fin["errors"] - np.mean(fin["errors"]) - bias}
+    cases = [
+        ("Base case", proc, fin, {}),
+        ("Long-run rent growth one standard error lower", {**proc, "mu": proc["mu"] - se}, fin, {}),
+        ("Long-run rent growth one standard error higher", {**proc, "mu": proc["mu"] + se}, fin, {}),
+        ("Forecast as far off as for Dallas since mid-2022", proc, centered, {}),
+        ("Occupancy does not react to rents", proc, fin, dict(occ_beta=0.0)),
+        ("Occupancy reacts twice as much", proc, fin, dict(occ_beta=0.7)),
+        ("Resale yield varies twice as much", proc, fin, dict(cap_sd=0.01)),
+        ("Resale yield unrelated to rents", proc, fin, dict(cap_rent_corr=0.0)),
+        ("Expense growth varies twice as much", proc, fin, dict(exp_sd=0.02)),
+    ]
+    rows = []
+    for name, p, f, settings in cases:
+        ask, bid = (chances(deal, p, f, x, **settings) for x in (deal.price, offer))
+        rows.append(dict(case=name, long_run_growth=p["mu"], chance_at_asking=ask["chance_of_hurdle"],
+                         loss_at_asking=ask["chance_of_loss"], chance_at_offer=bid["chance_of_hurdle"],
+                         loss_at_offer=bid["chance_of_loss"]))
+    return pd.DataFrame(rows)
 
 
 def sensitivity(deal: Deal, proc, fin) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -389,9 +441,9 @@ def sensitivity(deal: Deal, proc, fin) -> tuple[pd.DataFrame, pd.DataFrame]:
             else:
                 d = replace(deal, **spec)
             vals.append(run(d, g=gg, exit_cap=np.array([e]))["irr_levered"][0])
-        rows.append(dict(driver=name, irr_favourable=vals[0], irr_adverse=vals[1], base=base))
+        rows.append(dict(driver=name, irr_favorable=vals[0], irr_adverse=vals[1], base=base))
     tor = pd.DataFrame(rows)
-    tor["range"] = tor.irr_favourable - tor.irr_adverse
+    tor["range"] = tor.irr_favorable - tor.irr_adverse
     # occupancy x exit-cap grid
     grid = []
     for o in np.arange(0.86, 0.975, 0.01):
@@ -424,9 +476,14 @@ def build():
                           "equity_multiple": mc["equity_multiple"], "dscr_min": mc["dscr_min"],
                           "npv_levered": mc["npv_levered"], **mc["_draws"]}).sample(3000, random_state=1)
     prices = price_solutions(deal, proc, fin)
+    offer = prices.loc[(prices.hurdle == deal.hurdle) & prices.rule.str.startswith("Monte Carlo:"), "max_price"].iloc[0]
+    offer = float(np.floor(offer / 1e5) * 1e5)  # rounded down to $0.1M
+    by_price = price_chances(deal, proc, fin, offer)
+    checks = simulation_checks(deal, proc, fin, offer, recent_bias())
     tor, grid = sensitivity(deal, proc, fin)
     assumptions = pd.DataFrame([dict(item=k, value=v) for k, v in asdict(deal).items()] +
-                               [dict(item="unlevered_discount", value=UNLEV_DISCOUNT),
+                               [dict(item=f"mc_{k}", value=v) for k, v in MC.items()] +
+                               [dict(item="offer_price", value=offer), dict(item="unlevered_discount", value=UNLEV_DISCOUNT),
                                 dict(item="rent_ar1_rho", value=proc["rho"]), dict(item="rent_ar1_sigma", value=proc["sigma"]),
                                 dict(item="rent_long_run_mu", value=proc["mu"]),
                                 dict(item="y1_forecast_log_pct", value=fin["point_log"]),
@@ -439,13 +496,16 @@ def build():
                           for n, t in flows.items()])
     out = {"uw_assumptions": assumptions, "uw_base_metrics": base_metrics, "uw_cashflows": cf_long,
            "uw_scenarios": sc, "uw_scenario_flows": sc_flows, "uw_mc_summary": mcs, "uw_mc_draws": draws,
-           "uw_max_price": prices, "uw_tornado": tor, "uw_grid": grid}
+           "uw_max_price": prices, "uw_price_chances": by_price, "uw_simulation_checks": checks,
+           "uw_tornado": tor, "uw_grid": grid}
     for k, v in out.items():
         v.to_parquet(PROCESSED / f"{k}.parquet", index=False)
     print(base_metrics.T.round(4).to_string())
     print(sc[["scenario", "irr_levered", "equity_multiple", "dscr_y1", "npv_levered"]].round(3).to_string())
     print(mcs.round(3).to_string())
     print(prices.round(3).to_string())
+    print(by_price.round(3).to_string())
+    print(checks.round(3).to_string())
     return out
 
 

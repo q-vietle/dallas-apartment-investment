@@ -1,122 +1,97 @@
-# Should an investor buy this Dallas apartment building?
+# Dallas apartment acquisition: a hypothetical underwriting case
 
-200 units, asking price $38.0 million. The building is a typical one with assumptions I chose. Everything about the market is real: Zillow rents, building permits, jobs, interest rates and population for 24 metro areas.
+A hypothetical 200-unit apartment building in Dallas is offered at $38.0 million, and the buyer wants to earn 10% a year. This project forecasts rents with public data on 24 metro areas (rents, building permits, jobs, interest rates) and simulates the purchase 10,000 times. At the asking price the buyer reaches 10% in 29% of the simulations and loses money in 42%. The recommendation is to decline, and to offer no more than $28.4 million.
 
-[Try the calculator](https://q-vietle.github.io/projects/dallas-underwriting/) · [Two-page memo (PDF)](reports/memo.pdf)
+[Two-page memo (PDF)](reports/memo.pdf) · [Calculator](https://q-vietle.github.io/projects/dallas-underwriting/) · [Methods](docs/methods.md)
 
-## A normal year depends on one boom
+The building, its price and the loan are assumptions. The market data are real. This is a case study and not investment advice.
 
-<p align="center"><img src="reports/figures/rent_growth.png" width="860" alt="Yearly rent growth in six cities: a spike in 2021 and 2022, then flat or falling"></p>
+## Recommendation
 
-A typical Dallas apartment rented for $1,150 in November 2016 and $1,477 ten years later, which is 2.5% a year. But $299 of that $327 increase came in two years, up to November 2022. Since then rents have slipped by 1.1% a year. So the price depends first of all on what one believes about rents.
+The rule is to pay no more than the highest price that gives at least a 75% chance of a 10% return.
 
-New supply is the main reason for the weakness. Permits for new apartments still equal 2.4% of the existing stock a year, and permits weigh on rents most about two and a half years later.
+| Price | Median return | Chance of 10% a year | Chance of a loss |
+|---|---|---|---|
+| $38.0M (asking) | 2.8% | 29% | 42% |
+| $36.0M | 5.8% | 37% | 34% |
+| $33.3M | 10.0% | 50% | 23% |
+| $30.0M | 15.5% | 68% | 12% |
+| $28.4M (offer) | 18.3% | 75% | 9% |
 
-## How good is the rent forecast?
+<p align="center"><img src="reports/figures/price_chances.png" width="760" alt="As the price rises from 26 to 40 million dollars, the chance of a 10 percent return falls from 85 to 22 percent and the chance of a loss rises from 5 to 51 percent"></p>
 
-The forecast averages four models: ARIMA, a regression across cities, a random forest and XGBoost. In a backtest where each forecast only used data already published at the time, the average clearly beat the usual yardstick, each city's own past growth (p = 0.004).
+At $33.3 million the base-case calculation returns exactly 10%, but the buyer has only even odds of getting it. The 75% is a choice, and another investor could set it differently.
 
-A plainer yardstick is harder to beat: rents do not change.
+For the asking price to return 10%, rents would have to grow 3.7% in every one of the next five years. The rest of this page checks whether that is plausible.
 
-<p align="center"><img src="reports/figures/yardsticks.png" width="820" alt="Forecast error by year for three methods. The no-change guess is as good as the model outside 2020 and 2021"></p>
+## What Dallas rents have done
 
-Outside the boom, that guess is as good as the four models or better in every year but one. The usual yardstick was easy to beat because it carries the boom inside it. Over the whole period the forecast is still ahead of "no change", but the difference could be chance (p = 0.22).
+<p align="center"><img src="reports/figures/rent_growth.png" width="820" alt="Yearly apartment rent growth in six cities: a spike in 2021 and 2022, then growth near or below zero"></p>
 
-It also misses in one direction:
+The average Dallas apartment rented for $1,150 in November 2016 and $1,477 in November 2026. That is 2.5% a year, below the 3.7% needed. Of the $327 increase, $299 came between November 2020 and November 2022, and rents have slipped 1.1% a year since. The average therefore depends on one boom, and the years ahead need a forecast.
 
-<p align="center"><img src="reports/figures/forecast_dallas.png" width="820" alt="Forecast and actual rent growth for Dallas since 2018"></p>
+New supply is one possible reason for the weak rents. Across the 24 metros, one more point of permits relative to the existing stock goes with rent growth 1.2 points lower two and a half years later (95% interval 0.6 to 1.8). Many cities built more and then slowed at the same time, so part of this is the national cycle. Comparing cities within the same month leaves 0.5 points (0.0 to 0.9). Supply probably holds rents back, and the size of the effect is uncertain. Dallas still issues permits for 2.4% of its stock a year.
 
-Since mid-2022 it has been too high for Dallas by 2.3 points on average. So today's forecast of 0.0% for the next year (80% range -5.0% to +8.5%) is on the hopeful side.
+## The forecast and its track record
 
-## What that means for the price
+The forecast is the average of four models: ARIMA, a linear regression, a random forest and XGBoost. For the next 12 months it gives 0.0% rent growth in Dallas, with an 80% range of −5.0% to +8.6%.
 
-Here is the purchase under four different futures for rents.
+To see how far to trust it, the forecast was repeated for every month since January 2018, each time with only the data published by then.
 
-<p align="center"><img src="reports/figures/max_price.png" width="760" alt="Highest price that earns 10 percent a year: 36.2, 33.3, 31.8 and 29.2 million dollars, all below the asking price"></p>
+<p align="center"><img src="reports/figures/benchmarks.png" width="800" alt="Forecast error by year for the model average, the past average and the assumption of no change"></p>
 
-**None of them reaches $38 million.** With my forecast the most a buyer can pay and still earn 10% a year is **$33.3 million**. If the forecast is as wrong as it has been lately, it is $31.8 million. To justify the asking price, rents would have to grow 3.7% every year for five years.
+Its typical error (RMSE) is 5.5 percentage points. Using each city's past average gives 7.1, and the difference is unlikely to be chance (p = 0.01). Assuming that rents do not change gives 6.9, and here the difference could be chance (p = 0.28). The forecast was better than "no change" in 2018, 2020, 2021 and 2024 and worse in the other four years.
 
-## Why a profitable building returns so little
+<p align="center"><img src="reports/figures/forecast_dallas.png" width="800" alt="Forecast and actual 12-month rent growth for Dallas since 2018"></p>
 
-The building takes in $2.17 million a year after expenses. Bought with cash, it would return 5.1% a year. But the loan costs 6.75%. Borrowing at 6.75% to own something that earns 5.1% loses money on every borrowed dollar, and with 60% borrowed the return falls to 2.7%.
+In Dallas the forecast missed the boom, and since mid-2022 it has been 2.2 points too high on average. Across the six cities the 80% ranges held the outcome 65% of the time: they were too narrow before and during the boom and have been wide enough since 2024. The simulation draws from these past errors, boom included.
 
-<p align="center"><img src="reports/figures/futures.png" width="760" alt="Distribution of simulated returns: 29 percent reach 10 percent a year, 42 percent lose money"></p>
+## What drives the return
 
-Across 10,000 simulated futures the buyer reaches 10% in 29% and loses money in 42%. For a 75% chance of reaching 10%, the price would have to be $28.3 million.
+The building earns $2.17 million a year after expenses, or 5.7% of the asking price. A buyer paying cash would earn 5.0% a year. With 60% of the price borrowed at 6.75%, the base-case return falls to 2.7%, because the loan costs more than the building earns.
 
-## What I would do
+The current rent matters most. If it is 5% lower than stated the return is −2.7%, and if it is 5% higher the return is 7.4%. The assumed $1,600 is 8% above the Dallas average, so the first document to request is the rent roll.
 
-**Offer no more than $33 million, or walk away.** Among the six cities I would look at Atlanta next: permits are down 45% from their peak and it has the highest rent forecast.
+The simulation also needs settings that no data can supply here. The table shows how the chance of a 10% return moves when one of them changes.
 
-Before any offer I would want the actual rent roll. A 5% error in current rent moves the return from -2.7% to 7.4%, more than anything else in the model. The other weak points: the data are today's revised figures and not the versions first published, and vacancy and permits describe the whole metro area and not a neighbourhood.
-
-## What is in the repository
-
-| Part | What | Where |
+| Change | At $38.0M | At $28.4M |
 |---|---|---|
-| Market research | Rent growth, supply, jobs, how long permits take to affect rents | `src/market.py` |
-| Forecasts | Six methods, 6 and 12 months ahead, tested month by month since 2018 | `src/forecast.py` |
-| Underwriting | Income, loan, returns, scenarios, simulation, highest price | `src/underwriting.py` |
-| Dashboard | Streamlit, Plotly and PostgreSQL, five pages | `dashboard/` |
-| Memo | Two pages for an investor | `reports/memo.html` |
+| Base case | 29% | 75% |
+| Long-run rent growth of 0.8% instead of 2.5% | 18% | 62% |
+| Long-run rent growth of 4.2% | 42% | 86% |
+| Forecast as far off as in Dallas since mid-2022 | 22% | 68% |
+| Occupancy reacts to rents twice as strongly | 29% | 74% |
+| Resale yield varies twice as much | 32% | 74% |
+| Expense growth varies twice as much | 29% | 75% |
+
+Long-run rent growth matters most. It is an average of ten years, and the two values shown are one standard error away. The advice to decline at $38.0 million holds in every row. The offer of $28.4 million is less secure, and a buyer who doubts the 2.5% should go lower.
+
+## Assumptions and limits
+
+- Building: 200 units, 94% occupied, expenses of 40% of income growing 3% a year. The rental vacancy rate of the metro is 9.1%, so 94% needs proof.
+- Sale after five years at a yield of 5.95%, a quarter point above the purchase yield at the asking price.
+- Reactions of occupancy, resale yield and expenses to the market are set by hand and marked as assumptions in `src/config.py`.
+- The forecast tests use today's revised data, because the figures first published are not archived.
+- Rents, permits and vacancy describe the whole metro area. A real purchase would need data on the neighborhood.
 
 ## Run it
 
 ```bash
 pip install -r requirements.txt
-docker compose up -d                 # PostgreSQL 16 on localhost:5432 (apt/apt, db "apartment")
-python run_pipeline.py               # ingest -> panel -> A -> B -> C -> load PostgreSQL (~5 min)
-streamlit run dashboard/app.py       # http://localhost:8501
-python -m pytest                     # 10 checks, including loan and IRR arithmetic
+python run_pipeline.py --skip-ingest --skip-backtest   # about 10 seconds, uses the saved data
+python -m reports.readme_figures                       # figures and numbers of this page
+streamlit run dashboard/app.py
+python -m pytest
 ```
 
-`python run_pipeline.py --skip-ingest --skip-backtest` reruns everything except downloads and the
-backtest (the slow step). Set `DATABASE_URL` to use another database. If PostgreSQL is unreachable
-the dashboard falls back to the parquet copies in `data/processed/` and says so in the sidebar.
+Without the two options the pipeline downloads the data again and repeats the forecast test.
 
-## Data
+| Folder | Content |
+|---|---|
+| `src/` | Data, forecasts, underwriting and simulation |
+| `reports/` | Memo and figures |
+| `dashboard/` | Streamlit pages for the market, the forecast and the deal |
+| `data/processed/` | Results, including `readme_numbers.json` |
+| `tests/` | Loan and return arithmetic, no use of future data, the offer rule |
 
-| Source | Series | Notes |
-|---|---|---|
-| Zillow Research | ZORI multifamily (`Metro_zori_uc_mfr_sm_month`), all-homes ZORI | 2015-01 → latest; smoothed, not seasonally adjusted |
-| Census Building Permits Survey | Monthly CBSA permits by structure (1, 2–4, 5+ units) | `ma*.txt` to 2023, `cbsa*.txt` from 2024 |
-| Census New Residential Construction | US 5+ unit permits, starts, completions, under construction | Used to estimate the permit→completion kernel |
-| BLS | CES total nonfarm (SA), CES avg hourly earnings, LAUS unemployment, CPI | Public API v1 (no key; 25 requests/day, cached) |
-| FRED | 10-year Treasury, 30-year mortgage, fed funds | Keyless CSV endpoint. `src/fetch.py` spaces calls per host (FRED 8 s, BLS 2 s, Census 0.3–1 s) and, if FRED still throttles, waits 30/90/180 s and retries; after that it falls back to the original publishers (Freddie Mac PMMS, US Treasury, NY Fed). `data/interim/rate_sources.json` records which was used |
-| Census ACS 1-year | Population, median HH income, housing units, tenure, vacancy, units in structure | Table-based summary files (2021+), no API key needed |
-
-All downloads are cached in `data/raw/`.
-
-## Method notes
-
-**Real-time (pseudo out-of-sample) design.** A forecast made at the end of month *T* only uses
-each source as published by then: ZORI for *T−1*, metro permits *T−2*, CES jobs *T−1*, LAUS
-unemployment *T−2*, CPI *T−1*, market rates *T*, and ACS year *Y* from September *Y+1* (`src/config.py:PUB_LAG`).
-A training row joins a model only after its own target has been published. Limitation: the
-series are current vintages, not archived vintages, so later revisions (notably CES benchmark
-revisions and Zillow methodology updates) are not reproduced.
-
-**Permits ≠ completions.** A gamma-shaped lag kernel fitted to national 5+ unit permits and
-completions (12-month sums) finds ~81% of permitted units are completed, with a mean lag of
-~23 months. Applying it to metro permits gives estimated deliveries. ACS 5+ stock growth runs
-about 1.5× these estimates, so treat them as a lower bound.
-
-**Intervals.** Each model's native 80% interval is scored against a real-time conformal interval
-(point + 10th/90th percentiles of the model's own errors that had already been realised by the
-origin). The underwriting Monte Carlo draws year-1 rent growth from exactly that error
-distribution, so forecast uncertainty enters the cash flows.
-
-**Underwriting conventions** (all illustrative; see `src/config.py:UW`): 6.75% fixed-rate loan
-with 30-year amortisation, $300/unit/yr reserves, 1.5% closing and 2% selling costs, 3% expense
-growth, exit cap = going-in cap + 25 bp, non-recourse (equity proceeds at sale floored at zero).
-Opex is fixed in dollars after year 1, so it does not fall when occupancy falls.
-
-## Layout
-
-```
-src/            config, ingest, panel (real-time features), market, forecast, underwriting, db
-tests/          underwriting arithmetic, saved results and forecast timing
-dashboard/      app.py + pages/ (Price vs. Value; detail: Market Overview, Supply & Demand, Forecast & Risk, Investment Simulator)
-reports/        memo.html, memo.pdf, memo_charts.py
-data/           raw/ (downloads), interim/ (tidy sources), processed/ (analysis tables), export/ (CSV copies)
-```
+Rent data: Zillow Observed Rent Index, Zillow Research. Other data: US Census Bureau, Bureau of Labor Statistics, FRED, Freddie Mac.

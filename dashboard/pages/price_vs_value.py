@@ -77,11 +77,11 @@ pctile = 100 * (1 - p_worth)
 detail = (f"{m(price)} sits at the {ordinal(round(pctile))} percentile of the estimated value distribution "
           f"(median {m(med)}, middle half {m(p25)} to {m(p75)}).")
 if pctile >= 60:
-    st.error(f"**The asking price is high.** {detail}", icon="🔺")
+    st.error(f"**The asking price is high.** {detail}")
 elif pctile <= 40:
-    st.success(f"**The asking price is low.** {detail}", icon="🔻")
+    st.success(f"**The asking price is low.** {detail}")
 else:
-    st.warning(f"**The asking price is close to the estimated value.** {detail}", icon="➖")
+    st.warning(f"**The asking price is close to the estimated value.** {detail}")
 
 # ----------------------------------------------------------------------------- value distribution
 st.subheader("Distribution of the property's value")
@@ -114,7 +114,7 @@ q = pd.DataFrame({
     "Asking price is": [f"{abs(price / x - 1):.0%} {'above' if price >= x else 'below'}" for x in (p10, p25, med, p75, p90)],
 })
 st.dataframe(q, hide_index=True, width="stretch")
-st.caption("Reading the table: a buyer who pays the 25th-percentile value has a 75% chance of not overpaying. "
+st.caption("The case study offers no more than the 25th-percentile value, the price with a 75% chance of the required return. "
            "The few futures beyond the chart's range are stacked in the first and last bars.")
 
 # ----------------------------------------------------------------------------- why

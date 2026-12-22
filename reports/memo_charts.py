@@ -1,14 +1,13 @@
-"""Draw the memo's charts as static inline SVG and inject them into reports/memo.html.
+"""Write the charts and tables of reports/memo.html from data/processed/.
 
     python -m reports.memo_charts
 
-Each chart replaces whatever sits between <!--chart:NAME--> and <!--/chart:NAME--> in the memo.
-Dallas is drawn in the reference categorical blue and peers in neutral grey (emphasis, not
-identity). Text and rules use classes styled by the memo's own ink tokens, so the charts read
-in light mode, dark mode and print. Captions live in the HTML <figcaption>.
+Each one replaces whatever sits between its markers, such as <!--chart:rent--> and
+<!--/chart:rent-->. Captions stay in the HTML.
 """
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -145,16 +144,66 @@ def irr_chart() -> str:
     return _svg("".join(out), "Histogram: levered IRR across 10,000 simulated paths at the asking price.")
 
 
+# --------------------------------------------------------------- tables
+def _rows(header: list[str], rows: list[list[str]]) -> str:
+    row = lambda tag, cells: "<tr>" + "".join(f"<{tag}>{c}</{tag}>" for c in cells) + "</tr>"  # noqa: E731
+    return f"<thead>{row('th', header)}</thead>\n<tbody>\n" + "\n".join(row("td", r) for r in rows) + "\n</tbody>"
+
+
+def _million(price: float) -> str:
+    return f"${price / 1e6:.1f}M"
+
+
+def price_table() -> str:
+    deal, chances = uw.Deal(), json.loads((PROCESSED / "readme_numbers.json").read_text())["price"]["chances"]
+    return _rows(["Price", "Per unit", "Going-in yield", "Median return", "Chance of 10%", "Chance of loss"],
+                 [[_million(c["price"]), f"${c['price'] / deal.units:,.0f}", pct(100 * deal.going_in_noi() / c["price"], 1),
+                   pct(100 * c["median_irr"], 1), pct(100 * c["chance_of_hurdle"]), pct(100 * c["chance_of_loss"])] for c in chances])
+
+
+def hurdle_table() -> str:
+    prices = pd.read_parquet(PROCESSED / "uw_max_price.parquet")
+    rules = {"Base case IRR": "Base case reaches the target", "Monte Carlo median": "Half of the simulations reach the target",
+             "Monte Carlo:": "75% of the simulations reach the target"}
+    return _rows(["Rule", "8% target", "10% target", "12% target"],
+                 [[label, *(_million(v) for v in prices[prices.rule.str.startswith(rule)].sort_values("hurdle").max_price)]
+                  for rule, label in rules.items()])
+
+
+def scenario_table() -> str:
+    names = ["Upside", "Base", "Downside", "Oversupply and higher rates"]
+    rows = pd.read_parquet(PROCESSED / "uw_scenarios.parquet").itertuples()
+    return _rows(["Scenario", "Rent growth, year 1 / average", "Occupancy", "Expenses, % of income", "Resale yield", "Return on equity", "Debt coverage"],
+                 [[name, f"{pct(100 * r.rent_growth_y1, 1, True)} / {pct(100 * r.rent_growth_avg, 1)}", pct(100 * r.occupancy),
+                   pct(100 * r.opex_ratio), pct(100 * r.exit_cap, 2),
+                   "Equity lost" if r.irr_levered <= -.98 else pct(100 * r.irr_levered, 1), f"{r.dscr_y1:.2f}x"]
+                  for name, r in zip(names, rows)])
+
+
+def market_table() -> str:
+    markets = pd.read_parquet(PROCESSED / "market_summary.parquet").query("focus")
+    latest = pd.read_parquet(PROCESSED / "forecast_latest.parquet").query("model == 'ensemble' and horizon == 12").set_index("key")
+    markets = markets.assign(pred=markets.key.map(latest.pred)).sort_values("pred", ascending=False)
+    signed = lambda v: pct(v, 1, True).rstrip("%")  # noqa: E731
+    return _rows(["Market", "Rent", "Rent growth, 12 months", "Rent vs. peak", "12-month forecast (80% range)", "Permits, % of stock",
+                  "Permits vs. peak", "Job growth", "Rental vacancy, 2025"],
+                 [[r.name.replace("-", "–").replace(" ", "&nbsp;"), f"${r.zori_mf:,.0f}", pct(r.rent_yoy, 1, True), pct(r.rent_vs_peak, 1),
+                   f"{pct(r.pred, 1, True)} ({signed(latest.lo_conf[r.key])} to {signed(latest.hi_conf[r.key])})", pct(r.mf_permits_pct_stock, 1),
+                   pct(r.mf_permits_vs_peak), pct(r.emp_yoy, 1, True), pct(r.rental_vacancy, 1)] for r in markets.itertuples(index=False)])
+
+
 def build():
     html = MEMO.read_text(encoding="utf-8")
-    for name, fn in {"permits": permits_chart, "rent": rent_chart, "irr": irr_chart}.items():
-        pat = re.compile(rf"(<!--chart:{name}-->).*?(<!--/chart:{name}-->)", re.S)
+    parts = {"chart:permits": permits_chart, "chart:rent": rent_chart, "chart:irr": irr_chart, "table:prices": price_table,
+             "table:hurdles": hurdle_table, "table:scenarios": scenario_table, "table:markets": market_table}
+    for name, write in parts.items():
+        pat = re.compile(rf"(<!--{name}-->).*?(<!--/{name}-->)", re.S)
         if not pat.search(html):
-            raise SystemExit(f"marker for chart '{name}' not found in memo.html")
-        svg = fn()
-        html = pat.sub(lambda m: m.group(1) + svg + m.group(2), html)
+            raise SystemExit(f"marker '{name}' not found in memo.html")
+        content = write()
+        html = pat.sub(lambda m: m.group(1) + content + m.group(2), html)
     MEMO.write_text(html, encoding="utf-8")
-    print("charts written into", MEMO)
+    print("charts and tables written into", MEMO)
 
 
 if __name__ == "__main__":

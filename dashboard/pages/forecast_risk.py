@@ -77,16 +77,17 @@ st.markdown(
     "Each month from Jan 2018 the models are refit using only data that had been **published** by then "
     "(rents with a 1-month lag, metro permits 2 months, CES jobs 1 month, LAUS unemployment 2 months, ACS stock "
     "from each September). A training row enters only after its own outcome was observable. "
-    "Skill = 1 − MSE / MSE(historical mean); DM p = Diebold–Mariano test vs. historical mean.")
+    "Skill = 1 − MSE / MSE(historical mean); DM p = Diebold–Mariano test with the Harvey–Leybourne–Newbold "
+    "small-sample correction, against the historical mean and against no change in rents.")
 mt = met[met.horizon == h].copy()
 mt["Model"] = mt.model.map(MODEL_NAMES)
 mt = mt.sort_values("rmse")
-show = mt[["Model", "n", "rmse", "mae", "bias", "skill_vs_hist", "dm_p_vs_hist", "direction_hit",
+show = mt[["Model", "n", "rmse", "mae", "bias", "skill_vs_hist", "dm_p_vs_hist", "dm_p_vs_no_change", "direction_hit",
            "cov_native", "cov_conf", "width_native", "width_conf", "iscore_native", "iscore_conf"]]
-show.columns = ["Model", "N", "RMSE (pp)", "MAE (pp)", "Bias (pp)", "Skill", "DM p", "Direction hit",
+show.columns = ["Model", "N", "RMSE (pp)", "MAE (pp)", "Bias (pp)", "Skill", "DM p, hist. mean", "DM p, no change", "Direction hit",
                 "Coverage native", "Coverage conformal", "Width native", "Width conformal",
                 "Interval score native", "Interval score conformal"]
-fmts = {"RMSE (pp)": "{:.2f}", "MAE (pp)": "{:.2f}", "Bias (pp)": "{:+.2f}", "Skill": "{:+.0%}", "DM p": "{:.3f}",
+fmts = {"RMSE (pp)": "{:.2f}", "MAE (pp)": "{:.2f}", "Bias (pp)": "{:+.2f}", "Skill": "{:+.0%}", "DM p, hist. mean": "{:.3f}", "DM p, no change": "{:.3f}",
         "Direction hit": "{:.0%}", "Coverage native": "{:.0%}", "Coverage conformal": "{:.0%}",
         "Width native": "{:.1f}", "Width conformal": "{:.1f}", "Interval score native": "{:.1f}",
         "Interval score conformal": "{:.1f}"}
@@ -126,7 +127,7 @@ fig.add_scatter(x=np.r_[gi.origin, gi.origin[::-1]], y=np.r_[gi[hi], gi[lo][::-1
                 fillcolor="rgba(37,125,224,0.15)", line=dict(width=0), name="80% interval", hoverinfo="skip")
 fig.add_scatter(x=g.origin, y=g.pred, name="Forecast", mode="lines", line=dict(color=SERIES[0], width=2),
                 hovertemplate="%{y:.1f}%")
-fig.add_scatter(x=g.origin, y=g.actual, name="Realised", mode="lines", line=dict(color="#191919", width=2),
+fig.add_scatter(x=g.origin, y=g.actual, name="Realized", mode="lines", line=dict(color="#191919", width=2),
                 hovertemplate="%{y:.1f}%")
 st.plotly_chart(style_fig(fig, 360, f"{h}m rent growth from forecast origin, %", "Forecast origin"),
                 width="stretch")

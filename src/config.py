@@ -96,9 +96,9 @@ ACS_RELEASE_MONTH = 9
 
 HORIZONS = [6, 12]
 BACKTEST_START = "2018-01"   # first forecast origin evaluated
-TRAIN_MIN_MONTHS = 24        # min target-realised history before first fit
+TRAIN_MIN_MONTHS = 24        # min target-realized history before first fit
 
-# Underwriting defaults (illustrative; see README / memo for the rationale)
+# Underwriting assumptions for a hypothetical building
 UW = dict(
     units=200,
     rent=1600.0,
@@ -109,7 +109,6 @@ UW = dict(
     ltv=0.60,
     loan_rate=0.0675,         # 10y UST ~5.0% (Dec-2026) + ~175bp agency spread
     amort_years=30,
-    other_income_pct=0.0,     # keep 0 to stay with the brief's rent-only setup
     capex_per_unit=300.0,     # replacement reserve, $/unit/yr
     closing_cost_pct=0.015,
     selling_cost_pct=0.02,
@@ -117,4 +116,15 @@ UW = dict(
     exit_cap_spread=0.0025,   # exit cap = going-in cap + 25 bp (base)
     hurdle=0.10,              # levered IRR hurdle (illustrative)
     min_dscr=1.25,
+    min_chance=0.75,          # decision rule: pay no more than the price with this chance of the hurdle
+)
+
+# Monte Carlo assumptions set by hand. No data source is behind them;
+# underwriting.simulation_checks shows how much the results depend on each.
+MC = dict(
+    occ_beta=0.35,            # assumption: occupancy moves 0.35 points per point of rent growth above average
+    occ_sd=0.010,             # assumption: other variation in occupancy, 1 point
+    cap_sd=0.005,             # assumption: resale yield varies by 0.5 points
+    cap_rent_corr=-0.3,       # assumption: resale yield falls when rents grow fast
+    exp_sd=0.01,              # assumption: expense growth varies by 1 point a year
 )

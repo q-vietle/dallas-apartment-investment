@@ -1,4 +1,4 @@
-"""Shared dashboard helpers: data access (PostgreSQL first), palette, chart styling."""
+"""Shared dashboard helpers: data access, palette, chart styling."""
 from __future__ import annotations
 
 import sys
@@ -16,8 +16,7 @@ if str(ROOT) not in sys.path:
 from src import db  # noqa: E402
 from src.config import FOCUS, NAMES, PROCESSED  # noqa: E402
 
-# Reference categorical palette, fixed order (dataviz skill, light mode). Colour follows
-# the market, never its rank, so filters never repaint a surviving series.
+# Fixed order: a color belongs to a market, so filtering never changes the color of a line.
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 MARKET_COLOR = {k: SERIES[i] for i, k in enumerate(FOCUS)}
 OTHER = "#b4b4b4"
@@ -41,7 +40,7 @@ pio.templates.default = "research"
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def load(table: str, schema: str = "mart") -> pd.DataFrame:
-    """Read a table from PostgreSQL; fall back to the parquet copy if the DB is down."""
+    """Read a table from data/processed, or from PostgreSQL if the optional database is running."""
     if db_up():   # checked once a minute: a refused connection costs ~4 s, too slow to retry per table
         try:
             df = db.read(table, schema)
@@ -62,7 +61,7 @@ def db_up() -> bool:
 
 
 def source_label() -> str:
-    return "PostgreSQL" if db_up() else "local parquet (PostgreSQL unreachable)"
+    return "PostgreSQL" if db_up() else "files in data/processed"
 
 
 def header(title: str, subtitle: str):

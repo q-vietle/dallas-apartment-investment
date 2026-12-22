@@ -4,15 +4,15 @@ Run:  streamlit run dashboard/app.py
 """
 import streamlit as st
 
-st.set_page_config(page_title="Sun Belt Apartment Research", layout="wide", page_icon="🏢")
+st.set_page_config(page_title="Sun Belt Apartment Research", layout="wide")
 
 pages = {
-    "": [st.Page("pages/price_vs_value.py", title="Price vs. Value", icon="⚖️", default=True)],
+    "": [st.Page("pages/price_vs_value.py", title="Price vs. Value", default=True)],
     "Detailed analysis": [
-        st.Page("pages/market_overview.py", title="Market Overview", icon="🗺️"),
-        st.Page("pages/supply_demand.py", title="Supply & Demand", icon="🏗️"),
-        st.Page("pages/forecast_risk.py", title="Forecast & Risk", icon="📈"),
-        st.Page("pages/investment_simulator.py", title="Investment Simulator", icon="💵"),
+        st.Page("pages/market_overview.py", title="Market Overview"),
+        st.Page("pages/supply_demand.py", title="Supply & Demand"),
+        st.Page("pages/forecast_risk.py", title="Forecast & Risk"),
+        st.Page("pages/investment_simulator.py", title="Investment Simulator"),
     ],
 }
 nav = st.navigation(pages)

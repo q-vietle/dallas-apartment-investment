@@ -79,19 +79,19 @@ with col2:
 st.subheader("How long until permits hit rents?")
 st.markdown(
     "Pooled regression over 24 metros with market fixed effects: rent growth *k* months ahead on today's "
-    "12-month permit intensity (permits as % of 5+ stock), controlling for job growth at the same date. "
-    "Band = 95% CI (Driscoll–Kraay standard errors).")
+    "12-month permit intensity (permits as % of 5+ stock), controlling for job growth at the same date. The second "
+    "line adds month effects, which compare metros in the same month and remove the national boom and bust. "
+    "Bands = 95% CI (standard errors clustered by metro).")
 fig = go.Figure()
-fig.add_scatter(x=np.r_[lag.lead, lag.lead[::-1]],
-                y=np.r_[lag.beta_permits + 1.96 * lag.se_permits, (lag.beta_permits - 1.96 * lag.se_permits)[::-1]],
-                fill="toself", fillcolor="rgba(37,125,224,0.15)", line=dict(width=0), hoverinfo="skip", showlegend=False)
-fig.add_scatter(x=lag.lead, y=lag.beta_permits, mode="lines+markers", name="Effect of +1pp permits/stock",
-                line=dict(color=SERIES[0], width=2), marker=dict(size=8),
-                hovertemplate="lead %{x}m: %{y:.2f}pp<extra></extra>")
-best = lag.loc[lag.beta_permits.idxmin()]
-fig.add_annotation(x=best.lead, y=best.beta_permits, text=f"strongest at {int(best.lead)} months: {best.beta_permits:.2f}pp",
-                   showarrow=True, arrowhead=0, ay=40, font=dict(color=TEXT2))
-fig.update_layout(hovermode="closest", showlegend=False)
+T975 = 2.07  # 97.5% point of Student's t with 23 degrees of freedom (24 metros)
+for beta, se, label, col, fill in (
+        (lag.beta_permits, lag.se_market_permits, "Metro effects", SERIES[0], "rgba(37,125,224,0.15)"),
+        (lag.beta_permits_month_fe, lag.se_market_permits_month_fe, "Metro and month effects", SERIES[1], "rgba(244,114,48,0.15)")):
+    fig.add_scatter(x=np.r_[lag.lead, lag.lead[::-1]], y=np.r_[beta + T975 * se, (beta - T975 * se)[::-1]],
+                    fill="toself", fillcolor=fill, line=dict(width=0), hoverinfo="skip", showlegend=False)
+    fig.add_scatter(x=lag.lead, y=beta, mode="lines+markers", name=label, line=dict(color=col, width=2), marker=dict(size=8),
+                    hovertemplate="lead %{x}m: %{y:.2f}pp<extra></extra>")
+fig.update_layout(hovermode="closest")
 st.plotly_chart(style_fig(fig, 340, "pp change in y/y rent growth", "Months after permits (lead k)"),
                 width="stretch")
 

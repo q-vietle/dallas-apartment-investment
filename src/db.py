@@ -1,4 +1,4 @@
-"""Load processed tables into PostgreSQL and read them back for the dashboard."""
+"""Optional: load the tables into PostgreSQL. The dashboard reads the parquet files when no database runs."""
 from __future__ import annotations
 
 import pandas as pd

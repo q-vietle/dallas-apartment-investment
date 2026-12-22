@@ -24,7 +24,7 @@ proc, fin = inputs()
 base = uw.Deal()
 
 with st.form("deal"):
-    st.markdown("**Deal inputs** (defaults = the illustrative assumptions in the brief)")
+    st.markdown("**Deal inputs** (defaults = the assumptions of the case study)")
     c = st.columns(4)
     price = c[0].number_input("Purchase price ($M)", 20.0, 60.0, base.price / 1e6, 0.25)
     rent = c[1].number_input("In-place rent ($/unit/month)", 1000, 2500, int(base.rent), 25)
@@ -109,7 +109,7 @@ if mc_on:
         "forecast errors** (last 60 backtest origins). Years 2–5 follow an AR(1) fitted to annual rent growth "
         f"in 24 metros (ρ = {proc['rho']:.2f}, σ = {proc['sigma']:.1%}). Occupancy moves with rent shocks "
         "(0.35pp per 1pp of rent growth surprise, ±1pp noise); exit cap ±50bp, rising when late-hold rent growth "
-        "is weak; expense growth ±1pp.")
+        "is weak; expense growth ±1pp. The settings for occupancy, exit cap and expenses are assumptions set by hand.")
     mc = uw.simulate(deal, n=5000, proc=p, fin=dict(fin, point_log=100 * np.log1p(g1 / 100)))
     irr_ = mc["irr_levered"]
     q = np.nanquantile(irr_, [0.1, 0.5, 0.9])
@@ -130,7 +130,7 @@ if mc_on:
     st.plotly_chart(style_fig(fig, 320, "Paths", "Levered IRR, % (clipped at −40% / +50%)"), width="stretch")
 
 # ---- scenarios & grid
-st.subheader("Scenarios (pre-computed at the brief's $38M assumptions)")
+st.subheader("Scenarios (asking price of $38M, default assumptions)")
 sc = load("uw_scenarios")
 s = sc[["scenario", "rent_growth_y1", "rent_growth_avg", "occupancy", "opex_ratio", "exit_cap", "irr_levered",
         "irr_unlevered", "npv_levered", "equity_multiple", "dscr_y1", "breakeven_occ"]].copy()
@@ -159,16 +159,16 @@ fig.update_layout(hovermode="closest")
 fig.update_xaxes(ticksuffix="%", tickvals=caps * 100, tickformat=".2f")
 fig.update_yaxes(ticksuffix="%", tickvals=occs * 100, tickformat=".0f", zeroline=False)
 st.plotly_chart(style_fig(fig, 420, "Occupancy (all years)", "Exit cap rate"), width="stretch")
-st.caption(f"Colour midpoint = hurdle ({hurdle:.0%}); blue cells beat it, red cells fall short.")
+st.caption(f"Color midpoint = hurdle ({hurdle:.0%}); blue cells beat it, red cells fall short.")
 
 tor = load("uw_tornado")
-with st.expander("Sensitivity tornado (at the brief's assumptions)"):
+with st.expander("Sensitivity tornado (asking price of $38M, default assumptions)"):
     tor = tor.sort_values("range")
     fig = go.Figure()
     fig.add_bar(y=tor.driver, x=100 * (tor.irr_adverse - tor.base), base=100 * tor.base, orientation="h",
                 name="Adverse", marker=dict(color=BAD, cornerradius=3), hovertemplate="%{y}: adverse<extra></extra>")
-    fig.add_bar(y=tor.driver, x=100 * (tor.irr_favourable - tor.base), base=100 * tor.base, orientation="h",
-                name="Favourable", marker=dict(color=GOOD, cornerradius=3), hovertemplate="%{y}: favourable<extra></extra>")
+    fig.add_bar(y=tor.driver, x=100 * (tor.irr_favorable - tor.base), base=100 * tor.base, orientation="h",
+                name="Favorable", marker=dict(color=GOOD, cornerradius=3), hovertemplate="%{y}: favorable<extra></extra>")
     fig.update_layout(barmode="overlay", hovermode="closest", bargap=0.35)
     fig.update_xaxes(ticksuffix="%", title="Levered IRR")
     st.plotly_chart(style_fig(fig, 360), width="stretch")

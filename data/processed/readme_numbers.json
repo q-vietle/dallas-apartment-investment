@@ -1,0 +1,224 @@
+{
+  "rent": {
+    "nov_2016": 1150.1006,
+    "nov_2026": 1476.7487,
+    "growth_per_year_pct": 2.5314,
+    "increase": 326.6481,
+    "increase_2020_to_2022": 298.9237,
+    "growth_per_year_since_2022_pct": -1.0979
+  },
+  "supply": {
+    "dallas_permits_pct_of_stock": 2.4038,
+    "months_after_permit": 30,
+    "effect": {
+      "estimate": -1.211,
+      "se": 0.282,
+      "low": -1.7943,
+      "high": -0.6276
+    },
+    "effect_with_month_effects": {
+      "estimate": -0.4547,
+      "se": 0.1998,
+      "low": -0.868,
+      "high": -0.0414
+    },
+    "strongest_after_months": [
+      33,
+      27
+    ],
+    "correlation_within_dallas": 0.1432
+  },
+  "forecast": {
+    "rmse": 5.5345,
+    "rmse_city_average": 7.0877,
+    "rmse_no_change": 6.9143,
+    "p_against_city_average": 0.0135,
+    "p_against_no_change": 0.2808,
+    "years_better_than_no_change": [
+      2018,
+      2020,
+      2021,
+      2024
+    ],
+    "difference_in_rmse_by_year": {
+      "2018": -3.0413,
+      "2019": 1.5832,
+      "2020": -2.72,
+      "2021": -4.086,
+      "2022": 1.8511,
+      "2023": 1.1443,
+      "2024": -0.084,
+      "2025": 0.2469
+    },
+    "dallas_too_high_since_mid_2022": 2.2156,
+    "coverage_of_80pct_range": 0.6484,
+    "coverage_by_year": {
+      "2019": 0.1667,
+      "2020": 0.1528,
+      "2021": 0.25,
+      "2022": 0.7917,
+      "2023": 0.7361,
+      "2024": 1.0,
+      "2025": 1.0
+    },
+    "dallas": -0.037,
+    "dallas_low": -5.0148,
+    "dallas_high": 8.6399
+  },
+  "return": {
+    "income_after_expenses_million": 2.1658,
+    "going_in_yield_pct": 5.6994,
+    "without_loan_pct": 5.0444,
+    "with_loan_pct": 2.7184,
+    "growth_needed_pct": 3.7083,
+    "rent_5pct_lower": -2.7455,
+    "rent_5pct_higher": 7.3952,
+    "chance_of_hurdle_at_asking": 0.2923,
+    "chance_of_loss_at_asking": 0.4208
+  },
+  "price": {
+    "offer_million": 28.4,
+    "base_case_million": 33.3142,
+    "chances": [
+      {
+        "price": 38000000.0,
+        "chance_of_hurdle": 0.2923,
+        "chance_of_loss": 0.4208,
+        "median_irr": 0.0275
+      },
+      {
+        "price": 36000000.0,
+        "chance_of_hurdle": 0.3736,
+        "chance_of_loss": 0.3355,
+        "median_irr": 0.0581
+      },
+      {
+        "price": 33300000.0,
+        "chance_of_hurdle": 0.5011,
+        "chance_of_loss": 0.2282,
+        "median_irr": 0.1004
+      },
+      {
+        "price": 30000000.0,
+        "chance_of_hurdle": 0.6775,
+        "chance_of_loss": 0.1227,
+        "median_irr": 0.1549
+      },
+      {
+        "price": 28400000.0,
+        "chance_of_hurdle": 0.754,
+        "chance_of_loss": 0.0873,
+        "median_irr": 0.1827
+      }
+    ]
+  },
+  "simulation_checks": [
+    {
+      "case": "Base case",
+      "long_run_growth": 0.025,
+      "chance_at_asking": 0.2923,
+      "loss_at_asking": 0.4208,
+      "chance_at_offer": 0.754,
+      "loss_at_offer": 0.0873
+    },
+    {
+      "case": "Long-run rent growth one standard error lower",
+      "long_run_growth": 0.0081,
+      "chance_at_asking": 0.1808,
+      "loss_at_asking": 0.5733,
+      "chance_at_offer": 0.6193,
+      "loss_at_offer": 0.165
+    },
+    {
+      "case": "Long-run rent growth one standard error higher",
+      "long_run_growth": 0.0419,
+      "chance_at_asking": 0.4242,
+      "loss_at_asking": 0.2736,
+      "chance_at_offer": 0.8601,
+      "loss_at_offer": 0.0397
+    },
+    {
+      "case": "Forecast as far off as for Dallas since mid-2022",
+      "long_run_growth": 0.025,
+      "chance_at_asking": 0.2214,
+      "loss_at_asking": 0.5119,
+      "chance_at_offer": 0.6754,
+      "loss_at_offer": 0.1289
+    },
+    {
+      "case": "Occupancy does not react to rents",
+      "long_run_growth": 0.025,
+      "chance_at_asking": 0.2868,
+      "loss_at_asking": 0.4176,
+      "chance_at_offer": 0.7711,
+      "loss_at_offer": 0.0765
+    },
+    {
+      "case": "Occupancy reacts twice as much",
+      "long_run_growth": 0.025,
+      "chance_at_asking": 0.2884,
+      "loss_at_asking": 0.435,
+      "chance_at_offer": 0.7368,
+      "loss_at_offer": 0.0988
+    },
+    {
+      "case": "Resale yield varies twice as much",
+      "long_run_growth": 0.025,
+      "chance_at_asking": 0.3193,
+      "loss_at_asking": 0.4198,
+      "chance_at_offer": 0.7394,
+      "loss_at_offer": 0.107
+    },
+    {
+      "case": "Resale yield unrelated to rents",
+      "long_run_growth": 0.025,
+      "chance_at_asking": 0.2838,
+      "loss_at_asking": 0.4194,
+      "chance_at_offer": 0.7636,
+      "loss_at_offer": 0.079
+    },
+    {
+      "case": "Expense growth varies twice as much",
+      "long_run_growth": 0.025,
+      "chance_at_asking": 0.29,
+      "loss_at_asking": 0.4186,
+      "chance_at_offer": 0.7545,
+      "loss_at_offer": 0.0888
+    }
+  ],
+  "assumptions_set_by_hand": {
+    "occ_beta": 0.35,
+    "occ_sd": 0.01,
+    "cap_sd": 0.005,
+    "cap_rent_corr": -0.3,
+    "exp_sd": 0.01
+  },
+  "memo": {
+    "dallas_completions_next_12_months": 19186.5966,
+    "pct_of_stock": 2.1281,
+    "share_of_permits_completed_pct": 80.9904,
+    "months_permit_to_completion": 22.6399,
+    "stock_growth_vs_estimate_dallas": 1.7044,
+    "stock_growth_vs_estimate_all": 1.5236,
+    "loan_pct_at_required_coverage": 58.5814,
+    "price_where_coverage_stops_binding_million": 37.1016,
+    "loan_cost_pct_of_balance": 7.7832,
+    "lower_loan_rate_adds_points": 1.0561,
+    "range_in_points": {
+      "Loan rate \u221375bp": 2.1262,
+      "Expense growth \u22131pp": 3.5532,
+      "Purchase price \u00b15%": 5.7865,
+      "Opex ratio \u00b13pp": 6.3574,
+      "Occupancy \u00b13pp": 6.4344,
+      "Exit cap \u221350bp": 7.5201,
+      "Rent growth \u00b11pp/yr": 8.5485,
+      "In-place rent \u00b15%": 10.1407
+    }
+  },
+  "building": {
+    "rent": 1600.0,
+    "rent_above_dallas_pct": 8.3461,
+    "occupancy_pct": 94.0,
+    "dallas_rental_vacancy_pct": 9.0648
+  }
+}
