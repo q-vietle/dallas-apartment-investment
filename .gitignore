@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Downloads: src/fetch.py fetches and caches these again
+data/raw/
+
+# Local settings and scratch
+.streamlit/secrets.toml
+.env
+_tmp/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/

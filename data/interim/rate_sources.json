@@ -1,0 +1,5 @@
+{
+ "mortgage30": "fallback:_fallback_mortgage",
+ "ust10": "FRED:DGS10",
+ "fedfunds": "fallback:_fallback_fedfunds"
+}
